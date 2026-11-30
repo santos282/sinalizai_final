@@ -1,0 +1,115 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Perfil privado do usuário autenticado do SinalizAi.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Nome completo do usuário.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Endereço de e-mail do usuário.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "photoDataUrl": {
+          "type": "string",
+          "description": "Miniatura compacta da foto de perfil do usuário em base64 (JPEG/PNG/WebP) ou vazio.",
+          "maxLength": 60000,
+          "pattern": "^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo de data e hora da criação do perfil no servidor."
+        }
+      },
+      "required": ["name", "email", "createdAt"]
+    },
+    "Occurrence": {
+      "title": "Occurrence",
+      "description": "Registro comunitário de ocorrência em um bairro oficial de Salvador (BA).",
+      "type": "object",
+      "properties": {
+        "bairro": {
+          "type": "string",
+          "description": "Nome oficial do bairro de Salvador.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "bairroNormalizado": {
+          "type": "string",
+          "description": "Nome do bairro normalizado (minúsculo e sem acentos) para consultas.",
+          "minLength": 2,
+          "maxLength": 100,
+          "pattern": "^[a-z0-9 '\\-/]+$"
+        },
+        "tipo": {
+          "type": "string",
+          "description": "Classificação da ocorrência reportada.",
+          "enum": [
+            "Assalto",
+            "Troca de tiros",
+            "Disparo de arma de fogo",
+            "Iluminação ruim",
+            "Outros"
+          ]
+        },
+        "pontos": {
+          "type": "integer",
+          "description": "Peso de pontuação da ocorrência para o cálculo de tranquilidade (1 a 7)."
+        },
+        "descricao": {
+          "type": "string",
+          "description": "Descrição breve do ocorrido.",
+          "minLength": 3,
+          "maxLength": 280
+        },
+        "userId": {
+          "type": "string",
+          "description": "UID do usuário autor da ocorrência.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userName": {
+          "type": "string",
+          "description": "Nome de exibição do autor.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Carimbo de data e hora do registro no servidor."
+        }
+      },
+      "required": [
+        "bairro",
+        "bairroNormalizado",
+        "tipo",
+        "pontos",
+        "descricao",
+        "userId",
+        "userName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfis privados dos usuários autenticados, acessíveis apenas pelo próprio dono."
+    },
+    "/occurrences/{occurrenceId}": {
+      "schema": { "$ref": "#/entities/Occurrence" },
+      "description": "Ocorrências comunitárias registradas para os bairros de Salvador."
+    }
+  }
+}

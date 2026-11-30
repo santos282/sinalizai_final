@@ -1,0 +1,122 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['name', 'email', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'createdAt', 'photoDataUrl'])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 160
+        && data.createdAt is timestamp
+        && (!('photoDataUrl' in data) || (
+          data.photoDataUrl is string
+          && data.photoDataUrl.size() <= 60000
+          && (data.photoDataUrl == '' || data.photoDataUrl.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$'))
+        ));
+    }
+
+    function isValidOccurrenceTypeAndPoints(tipo, pontos) {
+      return (tipo == 'Troca de tiros' && pontos == 7)
+        || (tipo == 'Disparo de arma de fogo' && pontos == 5)
+        || (tipo == 'Assalto' && pontos == 4)
+        || (tipo == 'Iluminação ruim' && pontos == 2)
+        || (tipo == 'Outros' && pontos == 1);
+    }
+
+    function isValidOccurrence(data) {
+      return data.keys().hasAll([
+          'bairro',
+          'bairroNormalizado',
+          'tipo',
+          'pontos',
+          'descricao',
+          'userId',
+          'userName',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'bairro',
+          'bairroNormalizado',
+          'tipo',
+          'pontos',
+          'descricao',
+          'userId',
+          'userName',
+          'createdAt'
+        ])
+        && data.bairro is string
+        && data.bairro.size() >= 2
+        && data.bairro.size() <= 100
+        && data.bairroNormalizado is string
+        && data.bairroNormalizado.size() >= 2
+        && data.bairroNormalizado.size() <= 100
+        && data.bairroNormalizado.matches('^[a-z0-9 \'\\-/]+$')
+        && data.tipo is string
+        && data.pontos is int
+        && isValidOccurrenceTypeAndPoints(data.tipo, data.pontos)
+        && data.descricao is string
+        && data.descricao.size() >= 3
+        && data.descricao.size() <= 280
+        && isValidId(data.userId)
+        && data.userId == request.auth.uid
+        && data.userName is string
+        && data.userName.size() >= 1
+        && data.userName.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoDataUrl'])
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /occurrences/{occurrenceId} {
+      allow get: if isSignedIn() && isValidId(occurrenceId);
+      allow list: if isSignedIn()
+        && existing().bairroNormalizado is string
+        && existing().bairroNormalizado.size() >= 2;
+      allow create: if isSignedIn()
+        && isValidId(occurrenceId)
+        && isValidOccurrence(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
